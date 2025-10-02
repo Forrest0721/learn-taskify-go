@@ -7,21 +7,23 @@ import (
 	"github.com/KarlMathuthu/taskify-go/database"
 	"github.com/KarlMathuthu/taskify-go/routers"
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 )
 
 func init() {
-	dbUrl := os.Getenv("DBURL")
-
-	if dbUrl == "" {
-		dbUrl = "mongodb://localhost:27017"
+	// Load .env file
+	if err := godotenv.Load(); err != nil {
+		log.Println("Warning: .env file not found, using environment variables")
 	}
-
-	// Init MongoDB.
-	database.MongoDBInit(dbUrl)
-
+	dbUrl := os.Getenv("DB_URL")
+	if dbUrl == "" {
+		log.Fatal("DB_URL environment variable is required")
+	}
+	database.PostgreSQLInit(dbUrl)
 }
 
 func main() {
+	defer database.Close()
 
 	// Get the port  from .env file, Handle errors.
 	port := os.Getenv("PORT")

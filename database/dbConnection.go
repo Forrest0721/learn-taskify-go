@@ -1,27 +1,52 @@
 package database
 
 import (
-	"context"
+	"database/sql"
 	"log"
 
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	_ "github.com/lib/pq"
 )
 
-var MongoCollection *mongo.Collection
+var DB *sql.DB
 
-// Init Mongo
-func MongoDBInit(dbUrl string) {
-	clientOptions := options.Client().ApplyURI(dbUrl)
-	client, err := mongo.Connect(context.TODO(), clientOptions)
+// Init PostgreSQL
+func PostgreSQLInit(dbUrl string) {
+	var err error
+	DB, err = sql.Open("postgres", dbUrl)
 	if err != nil {
-		log.Fatal(err)
-	}
-	err = client.Ping(context.TODO(), nil)
-	if err != nil {
-		log.Fatal(err)
-		return
+		log.Fatal("Failed to connect to database:", err)
 	}
 
-	MongoCollection = client.Database("taskify").Collection("tasks")
+	err = DB.Ping()
+	if err != nil {
+		log.Fatal("Failed to ping database:", err)
+	}
+
+	log.Println("Successfully connected to PostgreSQL database")
+
+	// Create tasks table if not exists
+	createTableQuery := `
+	CREATE TABLE IF NOT EXISTS tasks (
+		id SERIAL PRIMARY KEY,
+		task_id VARCHAR(255) UNIQUE NOT NULL,
+		title VARCHAR(255) NOT NULL,
+		description TEXT,
+		is_done BOOLEAN DEFAULT false,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);`
+
+	_, err = DB.Exec(createTableQuery)
+	if err != nil {
+		log.Fatal("Failed to create tasks table:", err)
+	}
+
+	log.Println("Tasks table ready")
+}
+
+// Close database connection
+func Close() {
+	if DB != nil {
+		DB.Close()
+	}
 }

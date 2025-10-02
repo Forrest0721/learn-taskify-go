@@ -1,86 +1,149 @@
 package services
 
 import (
-	"context"
+	"database/sql"
+	"errors"
 	"log"
 
 	"github.com/KarlMathuthu/taskify-go/database"
 	"github.com/KarlMathuthu/taskify-go/models"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
-// Get Tasks
-func GetAllTasksDB() (tasks []models.Task) {
-	// Leave the bson.M{} empty since we don't want to filter the docs
-	cur, err := database.MongoCollection.Find(context.TODO(), bson.M{})
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer cur.Close(context.Background())
+// Get all tasks
+func GetAllTasksDB() ([]models.Task, error) {
+	query := `SELECT id, task_id, title, description, is_done, created_at, updated_at FROM tasks ORDER BY created_at DESC`
 
-	for cur.Next(context.Background()) {
+	rows, err := database.DB.Query(query)
+	if err != nil {
+		log.Printf("Error querying tasks: %v", err)
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tasks []models.Task
+	for rows.Next() {
 		var task models.Task
-		if err := cur.Decode(&task); err != nil {
-			log.Fatal(err)
-			return
+		err := rows.Scan(&task.ID, &task.TaskId, &task.Title, &task.Description, &task.IsDone, &task.CreatedAt, &task.UpdatedAt)
+		if err != nil {
+			log.Printf("Error scanning task: %v", err)
+			continue
 		}
 		tasks = append(tasks, task)
 	}
 
-	if err := cur.Err(); err != nil {
-		log.Fatal(err)
-		return
+	if err = rows.Err(); err != nil {
+		log.Printf("Error iterating tasks: %v", err)
+		return nil, err
 	}
-	return tasks
+
+	return tasks, nil
 }
 
-// Add Task
-func AddTaskToDB(task models.Task) (insertResult interface{}) {
-	result, err := database.MongoCollection.InsertOne(context.TODO(), task)
+// Add task
+func AddTaskToDB(task models.Task) (string, error) {
+	query := `INSERT INTO tasks (task_id, title, description, is_done) VALUES ($1, $2, $3, $4) RETURNING task_id`
 
+	var taskId string
+	err := database.DB.QueryRow(query, task.TaskId, task.Title, task.Description, task.IsDone).Scan(&taskId)
 	if err != nil {
-		log.Fatal(err)
-		return
+		log.Printf("Error inserting task: %v", err)
+		return "", err
 	}
-	return result.InsertedID
+
+	return taskId, nil
 }
 
-// Find Task
+// Find task by ID
 func FindTaskDB(id string) (*models.Task, error) {
-	myTask := database.MongoCollection.FindOne(context.TODO(), bson.M{"id": id})
-	var taskModel models.Task
+	query := `SELECT id, task_id, title, description, is_done, created_at, updated_at FROM tasks WHERE task_id = $1`
 
-	err := myTask.Decode(&taskModel)
+	var task models.Task
+	err := database.DB.QueryRow(query, id).Scan(
+		&task.ID,
+		&task.TaskId,
+		&task.Title,
+		&task.Description,
+		&task.IsDone,
+		&task.CreatedAt,
+		&task.UpdatedAt,
+	)
 
+	if err == sql.ErrNoRows {
+		return nil, errors.New("task not found")
+	}
 	if err != nil {
+		log.Printf("Error finding task: %v", err)
 		return nil, err
 	}
-	if err := myTask.Err(); err != nil {
-		return nil, err
+
+	return &task, nil
+}
+
+// Delete task
+func DeleteTaskDB(id string) (int64, error) {
+	query := `DELETE FROM tasks WHERE task_id = $1`
+
+	result, err := database.DB.Exec(query, id)
+	if err != nil {
+		log.Printf("Error deleting task: %v", err)
+		return 0, err
 	}
-	return &taskModel, err
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf("Error getting rows affected: %v", err)
+		return 0, err
+	}
+
+	if rowsAffected == 0 {
+		return 0, errors.New("task not found")
+	}
+
+	return rowsAffected, nil
 }
 
-// Delete Task
-func DeleteTaskDB(id string) (*mongo.DeleteResult, error) {
-	deleteResult, err := database.MongoCollection.DeleteOne(context.TODO(), bson.M{"id": id})
-	return deleteResult, err
+// Update task
+func UpdateTaskDB(id string, updatedTask models.Task) (int64, error) {
+	query := `UPDATE tasks SET title = $1, description = $2, updated_at = CURRENT_TIMESTAMP WHERE task_id = $3`
+
+	result, err := database.DB.Exec(query, updatedTask.Title, updatedTask.Description, id)
+	if err != nil {
+		log.Printf("Error updating task: %v", err)
+		return 0, err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf("Error getting rows affected: %v", err)
+		return 0, err
+	}
+
+	if rowsAffected == 0 {
+		return 0, errors.New("task not found")
+	}
+
+	return rowsAffected, nil
 }
 
-// Update Task
-func UpdateTaskDB(id string, updatedTask models.Task) (*mongo.UpdateResult, error) {
-	update := bson.M{"$set": bson.M{
-		"title":       updatedTask.Title,
-		"description": updatedTask.Description,
-	}}
-	updateResult, err := database.MongoCollection.UpdateOne(context.TODO(), bson.M{"id": id}, update)
-	return updateResult, err
-}
+// Toggle isDone field
+func UpdateTaskDone(id string, updatedTask models.Task) (int64, error) {
+	query := `UPDATE tasks SET is_done = $1, updated_at = CURRENT_TIMESTAMP WHERE task_id = $2`
 
-// Toggle the isDone field
-func UpdateTaskDone(id string, updatedTask models.Task) (*mongo.UpdateResult, error) {
-	update := bson.M{"$set": bson.M{"isDone": updatedTask.IsDone}}
-	updateResult, err := database.MongoCollection.UpdateOne(context.TODO(), bson.M{"id": id}, update)
-	return updateResult, err
+	result, err := database.DB.Exec(query, updatedTask.IsDone, id)
+	if err != nil {
+		log.Printf("Error updating task status: %v", err)
+		return 0, err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf("Error getting rows affected: %v", err)
+		return 0, err
+	}
+
+	if rowsAffected == 0 {
+		return 0, errors.New("task not found")
+	}
+
+	return rowsAffected, nil
 }

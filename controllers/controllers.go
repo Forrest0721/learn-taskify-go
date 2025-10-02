@@ -6,8 +6,7 @@ import (
 	"github.com/KarlMathuthu/taskify-go/models"
 	"github.com/KarlMathuthu/taskify-go/services"
 	"github.com/gin-gonic/gin"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
+	"github.com/google/uuid"
 )
 
 func Welcome(ctx *gin.Context) {
@@ -19,7 +18,14 @@ func Welcome(ctx *gin.Context) {
 func GetAllTasks(ctx *gin.Context) {
 	// Set a custom header
 	ctx.Header("Content-Type", "application/json")
-	myTasks := services.GetAllTasksDB()
+	myTasks, err := services.GetAllTasksDB()
+	if err != nil {
+		response := models.Response{
+			Message: err.Error(),
+		}
+		ctx.JSON(http.StatusInternalServerError, response)
+		return
+	}
 	// Get all tasks from the database.
 	ctx.JSON(http.StatusOK, myTasks)
 }
@@ -30,23 +36,26 @@ func AddTask(ctx *gin.Context) {
 	ctx.Header("Content-Type", "application/json")
 	// Get an instance of Task Model
 	var task models.Task
-	// make ID the doc Object ID.
-	task.ID = primitive.NewObjectID()
-	// make the taskId the same as the above ID.
-	task.TaskId = task.ID.Hex()
+	// Generate a UUID for the task
+	task.TaskId = uuid.New().String()
 
 	if err := ctx.BindJSON(&task); err != nil {
 		response := models.Response{
 			Message: err.Error(),
 		}
 		ctx.JSON(http.StatusBadRequest, response)
+		return
 	}
-	result := services.AddTaskToDB(task)
-	response := bson.M{
-		"message": result,
+	result, err := services.AddTaskToDB(task)
+	if err != nil {
+		response := models.Response{
+			Message: err.Error(),
+		}
+		ctx.JSON(http.StatusInternalServerError, response)
+		return
 	}
 
-	ctx.JSON(http.StatusCreated, response)
+	ctx.JSON(http.StatusCreated, gin.H{"message": "Task created successfully", "taskId": result})
 }
 
 // Get Each Task
@@ -59,6 +68,7 @@ func GetEachTask(ctx *gin.Context) {
 			Message: "task Not Found",
 		}
 		ctx.JSON(http.StatusNotFound, response)
+		return
 	}
 	ctx.JSON(http.StatusOK, task)
 }
@@ -77,6 +87,7 @@ func UpdateTask(ctx *gin.Context) {
 			Message: err.Error(),
 		}
 		ctx.JSON(http.StatusBadRequest, response)
+		return
 	}
 	result, err := services.UpdateTaskDB(taskId, newTask)
 
@@ -85,9 +96,10 @@ func UpdateTask(ctx *gin.Context) {
 			Message: err.Error(),
 		}
 		ctx.JSON(http.StatusBadRequest, response)
+		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"message": result})
+	ctx.JSON(http.StatusOK, gin.H{"message": "Task updated successfully", "rowsAffected": result})
 }
 
 // Update is done field
@@ -102,6 +114,7 @@ func UpdateIsDoneField(ctx *gin.Context) {
 			Message: err.Error(),
 		}
 		ctx.JSON(http.StatusBadRequest, response)
+		return
 	}
 	result, err := services.UpdateTaskDone(taskId, newTask)
 	if err != nil {
@@ -109,8 +122,9 @@ func UpdateIsDoneField(ctx *gin.Context) {
 			Message: err.Error(),
 		}
 		ctx.JSON(http.StatusBadRequest, response)
+		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"message": result})
+	ctx.JSON(http.StatusOK, gin.H{"message": "Task status updated successfully", "rowsAffected": result})
 }
 
 // Delete task
@@ -125,6 +139,7 @@ func DeleteTask(ctx *gin.Context) {
 			Message: err.Error(),
 		}
 		ctx.JSON(http.StatusInternalServerError, response)
+		return
 	}
-	ctx.JSON(http.StatusOK, bson.M{"message": result})
+	ctx.JSON(http.StatusOK, gin.H{"message": "Task deleted successfully", "rowsAffected": result})
 }
