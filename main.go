@@ -12,7 +12,7 @@ import (
 
 func init() {
 	// Load .env file
-	if err := godotenv.Load(); err != nil {
+	if err := godotenv.Load(".env.local"); err != nil {
 		log.Println("Warning: .env file not found, using environment variables")
 	}
 	dbUrl := os.Getenv("DB_URL")
