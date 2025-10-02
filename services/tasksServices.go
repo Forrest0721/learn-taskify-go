@@ -23,7 +23,7 @@ func GetAllTasksDB() ([]models.Task, error) {
 	var tasks []models.Task
 	for rows.Next() {
 		var task models.Task
-		err := rows.Scan(&task.ID, &task.TaskId, &task.Title, &task.Description, &task.IsDone, &task.CreatedAt, &task.UpdatedAt)
+		err = rows.Scan(&task.ID, &task.TaskId, &task.Title, &task.Description, &task.IsDone, &task.CreatedAt, &task.UpdatedAt)
 		if err != nil {
 			log.Printf("Error scanning task: %v", err)
 			continue
