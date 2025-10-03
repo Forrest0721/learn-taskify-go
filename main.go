@@ -6,7 +6,7 @@ import (
 
 	"github.com/KarlMathuthu/taskify-go/database"
 	"github.com/KarlMathuthu/taskify-go/routers"
-	"github.com/gin-gonic/gin"
+	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/joho/godotenv"
 )
 
@@ -25,21 +25,18 @@ func init() {
 func main() {
 	defer database.Close()
 
-	// Get the port  from .env file, Handle errors.
+	// Get the port from .env file, Handle errors.
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 
-	// Create a new gin instance.
-	router := gin.Default()
+	// Create a new hertz instance.
+	h := server.Default(server.WithHostPorts(":" + port))
 
 	// API Routes from routes package
-	routers.TasksRoutes(router)
+	routers.TasksRoutes(h)
 
-	// Run gin, also catch the error, if it's there then log.Fatal(err)
-	err := router.Run(":" + port)
-	if err != nil {
-		log.Fatal(err)
-	}
+	// Run hertz server
+	h.Spin()
 }

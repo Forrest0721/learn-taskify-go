@@ -2,11 +2,11 @@ package routers
 
 import (
 	"github.com/KarlMathuthu/taskify-go/controllers"
-	"github.com/gin-gonic/gin"
+	"github.com/cloudwego/hertz/pkg/app/server"
 )
 
-func TasksRoutes(incommingRoutes *gin.Engine) {
-	router := incommingRoutes.Group("/api/")
+func TasksRoutes(h *server.Hertz) {
+	router := h.Group("/api")
 	router.GET("/", controllers.Welcome)
 	router.GET("/tasks/", controllers.GetAllTasks)
 	router.POST("/tasks/", controllers.AddTask)
