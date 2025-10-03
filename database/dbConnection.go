@@ -1,52 +1,59 @@
 package database
 
 import (
-	"database/sql"
 	"log"
 
-	_ "github.com/lib/pq"
+	"github.com/KarlMathuthu/taskify-go/models"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
-var DB *sql.DB
+var DB *gorm.DB
 
-// Init PostgreSQL
+// Init PostgreSQL with GORM
 func PostgreSQLInit(dbUrl string) {
 	var err error
-	DB, err = sql.Open("postgres", dbUrl)
+	
+	// Configure GORM with logger
+	DB, err = gorm.Open(postgres.Open(dbUrl), &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Info),
+	})
 	if err != nil {
 		log.Fatal("Failed to connect to database:", err)
 	}
 
-	err = DB.Ping()
+	// Get underlying SQL DB to verify connection
+	sqlDB, err := DB.DB()
+	if err != nil {
+		log.Fatal("Failed to get database instance:", err)
+	}
+
+	err = sqlDB.Ping()
 	if err != nil {
 		log.Fatal("Failed to ping database:", err)
 	}
 
 	log.Println("Successfully connected to PostgreSQL database")
 
-	// Create tasks table if not exists
-	createTableQuery := `
-	CREATE TABLE IF NOT EXISTS tasks (
-		id SERIAL PRIMARY KEY,
-		task_id VARCHAR(255) UNIQUE NOT NULL,
-		title VARCHAR(255) NOT NULL,
-		description TEXT,
-		is_done BOOLEAN DEFAULT false,
-		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-	);`
-
-	_, err = DB.Exec(createTableQuery)
+	// Auto migrate the schema
+	err = DB.AutoMigrate(&models.Task{})
 	if err != nil {
-		log.Fatal("Failed to create tasks table:", err)
+		log.Fatal("Failed to migrate database schema:", err)
 	}
 
-	log.Println("Tasks table ready")
+	log.Println("Database schema migrated successfully")
 }
 
 // Close database connection
 func Close() {
 	if DB != nil {
-		DB.Close()
+		sqlDB, err := DB.DB()
+		if err != nil {
+			log.Printf("Error getting database instance: %v", err)
+			return
+		}
+		sqlDB.Close()
+		log.Println("Database connection closed")
 	}
 }

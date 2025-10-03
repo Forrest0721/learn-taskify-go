@@ -3,11 +3,16 @@ package models
 import "time"
 
 type Task struct {
-	ID          int       `json:"-" db:"id"`
-	TaskId      string    `json:"id" db:"task_id"`
-	Title       string    `json:"title" db:"title"`
-	Description string    `json:"description" db:"description"`
-	IsDone      bool      `json:"isDone" db:"is_done"`
-	CreatedAt   time.Time `json:"createdAt,omitempty" db:"created_at"`
-	UpdatedAt   time.Time `json:"updatedAt,omitempty" db:"updated_at"`
+	ID          int       `json:"-" gorm:"primaryKey;autoIncrement"`
+	TaskId      string    `json:"id" gorm:"column:task_id;unique;not null"`
+	Title       string    `json:"title" gorm:"column:title;not null"`
+	Description string    `json:"description" gorm:"column:description"`
+	IsDone      bool      `json:"isDone" gorm:"column:is_done;default:false"`
+	CreatedAt   time.Time `json:"createdAt,omitempty" gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt   time.Time `json:"updatedAt,omitempty" gorm:"column:updated_at;autoUpdateTime"`
+}
+
+// TableName specifies the table name for GORM
+func (Task) TableName() string {
+	return "tasks"
 }
