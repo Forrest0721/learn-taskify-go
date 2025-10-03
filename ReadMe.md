@@ -2,6 +2,13 @@
 
 Taskify is a beginner-friendly project aimed at providing a platform for GoLang enthusiasts to test and improve their skills. It's a simple task manager application developed entirely in Go, offering a hands-on experience for beginners to dive into GoLang development.
 
+## Tech Stack
+
+- **Web Framework**: [CloudWeGo Hertz](https://www.cloudwego.io/docs/hertz/) - High-performance HTTP framework
+- **Database**: PostgreSQL - Reliable relational database
+- **ORM**: [GORM](https://gorm.io/) - Developer-friendly ORM library
+- **Environment**: godotenv - Environment variable management
+
 ## Table of Contents
 
 - [Introduction](#introduction)
@@ -27,29 +34,46 @@ Taskify is designed to be a simple yet functional task manager application. It a
 To get started with Taskify, follow these simple steps:
 
 1. Ensure you have Go installed on your system. If not, you can download and install it from the [official GoLang website](https://go.dev/).
-2. Clone this repository to your local machine:
+
+2. Ensure you have PostgreSQL installed and running on your system.
+
+3. Clone this repository to your local machine:
 
     ```bash
     git clone https://github.com/KarlMathuthu/taskify-go.git
     ```
 
-3. Navigate to the project directory:
+4. Navigate to the project directory:
 
     ```bash
-    cd Taskify
+    cd learn-taskify-go
     ```
 
-4. Build the project:
+5. Set up environment variables by creating a `.env.local` file:
 
     ```bash
-    go build
+DB_URL=postgres://taskify_user:{password}@localhost:5432/taskify?sslmode=disable
     ```
 
-5. Run the executable:
+6. Run database migrations:
 
     ```bash
-    ./Taskify
+    psql -U taskify_user -d taskify -f migrations/001_init_tasks_table.sql
     ```
+
+7. Install dependencies:
+
+    ```bash
+    go mod download
+    ```
+
+8. Run the application:
+
+    ```bash
+    go run main.go
+    ```
+
+The server will start on `http://localhost:8080`.
 
 ## Usage
 
