@@ -12,7 +12,7 @@ import (
 
 func Welcome(ctx context.Context, c *app.RequestContext) {
 	c.Header("Content-Type", "application/json")
-	c.JSON(consts.StatusOK, map[string]interface{}{"message": "Hi, Welcome to Taskify!"})
+	c.JSON(consts.StatusOK, map[string]string{"message": "Hi, Welcome to Taskify!"})
 }
 
 // Get tasks
